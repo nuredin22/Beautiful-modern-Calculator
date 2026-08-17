@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #111214;
+    --panel: #1C1E22;
+    --panel-border: #2A2D33;
+    --display-bg: #0E0F11;
+    --display-text: #F3F0E8;
+    --display-sub: #83868D;
+    --btn-num-bg: #26282E;
+    --btn-num-text: #EDEDEF;
+    --btn-num-hover: #302F37;
+    --btn-func-bg: #313339;
+    --btn-func-text: #C7C9D1;
+    --btn-func-hover: #3B3D44;
+    --btn-op-bg: #2C2721;
+    --btn-op-text: #E3AE5C;
+    --btn-op-hover: #37312A;
+    --accent: #DDA84F;
+    --accent-text: #1B1509;
+    --accent-hover: #EAB864;
+    --error: #D9705B;
+    --shadow: 0 20px 60px -20px rgba(0,0,0,0.7);
+  }
+
+  html[data-theme="light"] {
+    --bg: #EDE7DA;
+    --panel: #F6F1E6;
+    --panel-border: #DED5C1;
+    --display-bg: #E4DCC9;
+    --display-text: #211D15;
+    --display-sub: #8C846F;
+    --btn-num-bg: #FCFAF3;
+    --btn-num-text: #221F19;
+    --btn-num-hover: #F0EADA;
+    --btn-func-bg: #DDD4BF;
+    --btn-func-text: #39331F;
+    --btn-func-hover: #D2C8AF;
+    --btn-op-bg: #F1E2C4;
+    --btn-op-text: #A35E1E;
+    --btn-op-hover: #EAD5AC;
+    --accent: #B85C22;
+    --accent-text: #FFF7EA;
+    --accent-hover: #C7692C;
+    --error: #B84B36;
+    --shadow: 0 20px 50px -22px rgba(60,45,20,0.35);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    padding: 40px 16px;
+    transition: background 0.3s ease;
+    font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  }
+
+  .mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; }
+
+  .wrap { width: 100%; max-width: 380px; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 32px;
+    padding: 22px;
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,0.04);
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4px;
+    margin-bottom: 12px;
+  }
+
+  .trail {
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    color: var(--display-sub);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 260px;
+  }
+
+  .theme-switch {
+    width: 46px;
+    height: 26px;
+    border-radius: 999px;
+    background: var(--btn-func-bg);
+    border: 1px solid var(--panel-border);
+    position: relative;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+    transition: background 0.25s ease;
+  }
+
+  .theme-switch .knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    background: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.25s cubic-bezier(.4,1.4,.6,1);
+  }
+
+  html[data-theme="light"] .theme-switch .knob { transform: translateX(20px); }
+
+  .knob svg { width: 12px; height: 12px; }
+
+  .screen {
+    position: relative;
+    background: var(--display-bg);
+    border-radius: 20px;
+    padding: 22px 20px;
+    margin-bottom: 18px;
+    overflow: hidden;
+    box-shadow: inset 0 2px 10px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.02);
+  }
+
+  .screen::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+      180deg,
+      rgba(255,255,255,0.012) 0px,
+      rgba(255,255,255,0.012) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  }
+
+  .expr {
+    font-size: 14px;
+    min-height: 20px;
+    margin-bottom: 6px;
+    text-align: right;
+    color: var(--display-sub);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .result {
+    font-weight: 500;
+    text-align: right;
+    line-height: 1.1;
+    color: var(--display-text);
+    word-break: break-all;
+    font-size: 56px;
+    transition: opacity 0.15s ease, font-size 0.15s ease;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .result.error { color: var(--error); }
+  .result.flash { opacity: 0.8; }
+
+  .result.size-lg { font-size: 56px; }
+  .result.size-md { font-size: 42px; }
+  .result.size-sm { font-size: 34px; }
+  .result.size-xs { font-size: 26px; }
+
+  .keypad {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  button.key {
+    border: none;
+    border-radius: 18px;
+    height: 68px;
+    font-family: inherit;
+    font-size: 24px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.1s ease, background 0.12s ease, box-shadow 0.12s ease;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.05) inset, 0 2px 4px rgba(0,0,0,0.18);
+  }
+
+  button.key:active {
+    transform: scale(0.94);
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.35);
+  }
+
+  .key.num { background: var(--btn-num-bg); color: var(--btn-num-text); }
+  .key.num:hover { background: var(--btn-num-hover); }
+
+  .key.func { background: var(--btn-func-bg); color: var(--btn-func-text); font-size: 19px; }
+  .key.func:hover { background: var(--btn-func-hover); }
+
+  .key.op { background: var(--btn-op-bg); color: var(--btn-op-text); }
+  .key.op:hover { background: var(--btn-op-hover); }
+
+  .key.equals { background: var(--accent); color: var(--accent-text); }
+  .key.equals:hover { background: var(--accent-hover); }
+
+  .span2 { grid-column: span 2; }
+
+  .footer-note {
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: var(--display-sub);
+    margin-top: 16px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="panel">
+    <div class="header">
+      <div class="trail mono" id="trail">READY</div>
+      <button class="theme-switch" id="themeToggle" aria-label="Toggle theme">
+        <span class="knob" id="knob">
+          <svg id="moonIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent-text)">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </span>
+      </button>
+    </div>
+
+    <div class="screen">
+      <div class="expr mono" id="exprLine">&nbsp;</div>
+      <div class="result size-lg" id="resultLine">0</div>
+    </div>
+
+    <div class="keypad">
+      <button class="key func" data-action="ac">AC</button>
+      <button class="key func" data-paren="(">(</button>
+      <button class="key func" data-paren=")">)</button>
+      <button class="key op" data-op="÷">÷</button>
+
+      <button class="key num" data-digit="7">7</button>
+      <button class="key num" data-digit="8">8</button>
+      <button class="key num" data-digit="9">9</button>
+      <button class="key op" data-op="×">×</button>
+
+      <button class="key num" data-digit="4">4</button>
+      <button class="key num" data-digit="5">5</button>
+      <button class="key num" data-digit="6">6</button>
+      <button class="key op" data-op="-">−</button>
+
+      <button class="key num" data-digit="1">1</button>
+      <button class="key num" data-digit="2">2</button>
+      <button class="key num" data-digit="3">3</button>
+      <button class="key op" data-op="+">+</button>
+
+      <button class="key func" data-action="sign">+/−</button>
+      <button class="key num" data-digit="0">0</button>
+      <button class="key num" data-action="dot">.</button>
+      <button class="key func" data-action="percent">%</button>
+
+      <button class="key func span2" data-action="backspace" aria-label="Backspace">⌫</button>
+      <button class="key equals span2" data-action="equals">=</button>
+    </div>
+  </div>
+
+  <p class="footer-note mono">KEYBOARD READY — NUMBERS · OPERATORS · ENTER · ESC</p>
+</div>
+
+<script>
+/* ------------------------------------------------------------------ *
+ *  Safe expression engine — no eval().
+ *  Tokenizer + recursive-descent parser: + - × ÷ % ( ) and decimals,
+ *  correct precedence, unary minus.
+ * ------------------------------------------------------------------ */
+
+function tokenize(source) {
+  const tokens = [];
+  let i = 0;
+  while (i < source.length) {
+    const ch = source[i];
+    if (ch >= "0" && ch <= "9") {
+      let start = i;
+      let sawDot = false;
+      while (i < source.length && ((source[i] >= "0" && source[i] <= "9") || (source[i] === "." && !sawDot))) {
+        if (source[i] === ".") sawDot = true;
+        i++;
+      }
+      tokens.push({ type: "num", value: parseFloat(source.slice(start, i)) });
+      continue;
+    }
+    if ("+-×÷%()".includes(ch)) {
+      tokens.push({ type: ch });
+      i++;
+      continue;
+    }
+    i++;
+  }
+  return tokens;
+}
+
+class Parser {
+  constructor(tokens) { this.tokens = tokens; this.pos = 0; }
+  peek() { return this.tokens[this.pos]; }
+  consume() { return this.tokens[this.pos++]; }
+  parseExpression() {
+    let left = this.parseTerm();
+    while (this.peek() && (this.peek().type === "+" || this.peek().type === "-")) {
+      const op = this.consume().type;
+      const right = this.parseTerm();
+      left = op === "+" ? left + right : left - right;
+    }
+    return left;
+  }
+  parseTerm() {
+    let left = this.parseUnary();
+    while (this.peek() && (this.peek().type === "×" || this.peek().type === "÷")) {
+      const op = this.consume().type;
+      const right = this.parseUnary();
+      if (op === "×") { left = left * right; }
+      else {
+        if (right === 0) throw new Error("DivByZero");
+        left = left / right;
+      }
+    }
+    return left;
+  }
+  parseUnary() {
+    if (this.peek() && this.peek().type === "-") {
+      this.consume();
+      return -this.parseUnary();
+    }
+    return this.parsePercent();
+  }
+  parsePercent() {
+    let value = this.parsePrimary();
+    while (this.peek() && this.peek().type === "%") {
+      this.consume();
+      value = value / 100;
+    }
+    return value;
+  }
+  parsePrimary() {
+    const tok = this.peek();
+    if (!tok) throw new Error("UnexpectedEnd");
+    if (tok.type === "num") { this.consume(); return tok.value; }
+    if (tok.type === "(") {
+      this.consume();
+      const val = this.parseExpression();
+      if (this.peek() && this.peek().type === ")") this.consume();
+      return val;
+    }
+    throw new Error("UnexpectedToken");
+  }
+}
+
+function evaluateExpr(source) {
+  try {
+    const tokens = tokenize(source);
+    if (tokens.length === 0) return { ok: false, reason: "empty" };
+    const parser = new Parser(tokens);
+    const value = parser.parseExpression();
+    if (parser.pos !== tokens.length) return { ok: false, reason: "syntax" };
+    if (!isFinite(value)) return { ok: false, reason: "divzero" };
+    return { ok: true, value };
+  } catch (err) {
+    if (err.message === "DivByZero") return { ok: false, reason: "divzero" };
+    return { ok: false, reason: "syntax" };
+  }
+}
+
+function livePreview(source) {
+  if (source.trim() === "") return { value: null, error: false };
+  const full = evaluateExpr(source);
+  if (full.ok) return { value: full.value, error: false };
+  if (full.reason === "divzero") return { value: null, error: true };
+
+  let trimmed = source;
+  while (trimmed.length > 1) {
+    trimmed = trimmed.slice(0, -1);
+    const r = evaluateExpr(trimmed);
+    if (r.ok) return { value: r.value, error: false };
+    if (r.reason === "divzero") return { value: null, error: true };
+  }
+  return { value: null, error: false };
+}
+
+function formatNumber(n) {
+  if (n === null || n === undefined) return "0";
+  if (!isFinite(n)) return "Error";
+  if (Math.abs(n) > 999999999999) return n.toExponential(6);
+  const rounded = parseFloat(n.toPrecision(12));
+  const parts = rounded.toString().split(".");
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return parts.join(".");
+}
+
+function toggleTrailingSign(expr) {
+  const match = expr.match(/(\d*\.?\d+)$/);
+  if (!match) return expr;
+  const numStr = match[0];
+  const idx = match.index;
+  const before = expr.slice(0, idx);
+  const prevChar = before[before.length - 1];
+  const charBeforeMinus = before[before.length - 2];
+  const isUnaryMinus = prevChar === "-" && (before.length === 1 || "+-×÷(".includes(charBeforeMinus));
+  if (isUnaryMinus) {
+    return before.slice(0, -1) + numStr + expr.slice(idx + numStr.length);
+  }
+  return before + "-" + numStr + expr.slice(idx + numStr.length);
+}
+
+/* ------------------------------------------------------------------ *
+ *  UI wiring
+ * ------------------------------------------------------------------ */
+
+const exprLine = document.getElementById("exprLine");
+const resultLine = document.getElementById("resultLine");
+const trailLine = document.getElementById("trail");
+const themeToggle = document.getElementById("themeToggle");
+const moonIcon = document.getElementById("moonIcon");
+
+let expression = "";
+let errorState = false;
+let lastCalc = null;
+
+const sunPath = '<path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/><circle cx="12" cy="12" r="5"/>';
+const moonPath = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+
+function render() {
+  const preview = livePreview(expression);
+  const isError = errorState || preview.error;
+
+  exprLine.textContent = expression || "\u00A0";
+  trailLine.textContent = lastCalc ? `${lastCalc.expr} = ${lastCalc.result}` : "READY";
+
+  const displayValue = isError ? "Error" : (expression === "" ? "0" : formatNumber(preview.value));
+  resultLine.textContent = displayValue;
+  resultLine.classList.toggle("error", isError);
+
+  const digitCount = displayValue.replace(/[,.\-]/g, "").length;
+  resultLine.classList.remove("size-lg", "size-md", "size-sm", "size-xs");
+  if (digitCount > 12) resultLine.classList.add("size-xs");
+  else if (digitCount > 9) resultLine.classList.add("size-sm");
+  else if (digitCount > 6) resultLine.classList.add("size-md");
+  else resultLine.classList.add("size-lg");
+}
+
+function pulse() {
+  resultLine.classList.add("flash");
+  setTimeout(() => resultLine.classList.remove("flash"), 90);
+}
+
+function inputDigit(d) {
+  errorState = false;
+  expression = expression === "0" ? d : expression + d;
+}
+
+function inputDot() {
+  errorState = false;
+  const match = expression.match(/(\d*\.?\d*)$/);
+  const currentNum = match ? match[0] : "";
+  if (currentNum.includes(".")) return;
+  expression += currentNum === "" ? "0." : ".";
+}
+
+function inputOperator(op) {
+  errorState = false;
+  if (expression === "" && op !== "-") return;
+  const last = expression[expression.length - 1];
+  if ("+-×÷".includes(last)) {
+    expression = expression.slice(0, -1) + op;
+  } else {
+    expression += op;
+  }
+}
+
+function inputParen(p) {
+  errorState = false;
+  expression += p;
+}
+
+function inputPercent() {
+  errorState = false;
+  if (expression === "") return;
+  const last = expression[expression.length - 1];
+  if (!((last >= "0" && last <= "9") || last === ")")) return;
+  expression += "%";
+}
+
+function backspace() {
+  errorState = false;
+  expression = expression.slice(0, -1);
+}
+
+function clearAll() {
+  errorState = false;
+  expression = "";
+}
+
+function toggleSign() {
+  errorState = false;
+  if (expression !== "") expression = toggleTrailingSign(expression);
+}
+
+function equals() {
+  if (expression === "") return;
+  const result = evaluateExpr(expression);
+  if (result.ok) {
+    const formatted = formatNumber(result.value);
+    lastCalc = { expr: expression, result: formatted };
+    expression = parseFloat(result.value.toPrecision(12)).toString();
+    errorState = false;
+  } else if (result.reason === "divzero") {
+    errorState = true;
+    lastCalc = { expr: expression, result: "Error" };
+  }
+}
+
+// Button clicks
+document.querySelectorAll(".key").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (btn.dataset.digit !== undefined) inputDigit(btn.dataset.digit);
+    else if (btn.dataset.op !== undefined) inputOperator(btn.dataset.op);
+    else if (btn.dataset.paren !== undefined) inputParen(btn.dataset.paren);
+    else if (btn.dataset.action === "dot") inputDot();
+    else if (btn.dataset.action === "percent") inputPercent();
+    else if (btn.dataset.action === "sign") toggleSign();
+    else if (btn.dataset.action === "backspace") backspace();
+    else if (btn.dataset.action === "ac") clearAll();
+    else if (btn.dataset.action === "equals") equals();
+    pulse();
+    render();
+  });
+});
+
+// Theme toggle
+themeToggle.addEventListener("click", () => {
+  const html = document.documentElement;
+  const isLight = html.getAttribute("data-theme") === "light";
+  html.setAttribute("data-theme", isLight ? "dark" : "light");
+  moonIcon.innerHTML = isLight ? moonPath : sunPath;
+});
+
+// Keyboard support
+window.addEventListener("keydown", (e) => {
+  const k = e.key;
+  if (k >= "0" && k <= "9") { inputDigit(k); }
+  else if (k === ".") { inputDot(); }
+  else if (k === "+") { inputOperator("+"); }
+  else if (k === "-") { inputOperator("-"); }
+  else if (k === "*") { inputOperator("×"); }
+  else if (k === "/") { e.preventDefault(); inputOperator("÷"); }
+  else if (k === "%") { inputPercent(); }
+  else if (k === "(" || k === ")") { inputParen(k); }
+  else if (k === "Enter" || k === "=") { e.preventDefault(); equals(); }
+  else if (k === "Backspace") { backspace(); }
+  else if (k === "Escape") { clearAll(); }
+  else { return; }
+  pulse();
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
